@@ -11,10 +11,10 @@
 #   1. python3 の preflight
 #   2. core/.venv の作成（既存なら再利用）
 #   3. 依存の install（requirements のハッシュが変わっていなければスキップ）
-#   4. app dist（UI）の用意
+#   4. app dist（UI）とデモ用の写真の用意
 #   5. workspaces / state の初期化
 #
-# 生成物（.venv / app-dist / state）はすべて再生成可能な派生物であり、
+# 生成物（.venv / app-dist / demo-photos / state）はすべて再生成可能な派生物であり、
 # workspaces（ユーザ資産）には一切書き込まない。再実行は安全（冪等）。
 #
 # 完了後: ./scripts/run-local.sh
@@ -231,6 +231,12 @@ else
     - XIMA_APP_DIST_URL=<url> ./scripts/setup.sh
     - ./scripts/setup.sh --no-ui   （API / CLI のみ）"
   fi
+fi
+
+# デモ用の写真。無くてもデモは図形で作れるため、失敗してもセットアップは続ける。
+if [ "$WANT_UI" = "1" ]; then
+  "$SCRIPT_DIR/fetch-demo-photos.sh" \
+    || info "このまま続けます。「デモを作成」は図形の画像になります（再実行すると取り直します）"
 fi
 
 # ------------------------------------------------------------ 5) directories

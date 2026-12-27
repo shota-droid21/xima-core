@@ -60,7 +60,7 @@ cd xima-core
 
 Then open <http://127.0.0.1:27800> in your browser.
 
-`setup.sh` creates `core/.venv`, installs dependencies, fetches the prebuilt UI, and
+`setup.sh` creates `core/.venv`, installs dependencies, fetches the prebuilt UI and the demo photos, and
 initialises `workspaces/` and `state/`. It is **idempotent** and never writes into
 `workspaces/`.
 

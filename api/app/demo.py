@@ -35,6 +35,13 @@ from demo_images import (  # noqa: E402
     build_demo_label_schema,
     generate_demo_images,
 )
+from demo_photos import (  # noqa: E402
+    DEMO_PHOTO_CLASSES,
+    build_photo_label_schema,
+    copy_demo_photos,
+    demo_photos_dir,
+    find_demo_photos,
+)
 
 DEMO_WORKSPACE_DISPLAY_NAME = "Demo Workspace"
 DEMO_EXPERIMENT_DISPLAY_NAME = "Demo Experiment"
@@ -54,9 +61,12 @@ def _new_id(root: Path) -> str:
 def create_demo(
     config_manager: ConfigManager,
     *,
-    images_per_class: int = DEFAULT_IMAGES_PER_CLASS,
+    images_per_class: int | None = None,
 ) -> Dict[str, Any]:
     """デモ workspace / experiment を作り、サンプル画像と schema を配置する。
+
+    取得済みの写真があれば写真のデモ、無ければ図形のデモを作る。
+    `images_per_class` は図形にしか意味がないので、指定されたら図形で作る。
 
     画像の取り込み（make_label_list）は行わない。呼び出し側が jobs 経由で実行する。
     """
@@ -88,19 +98,33 @@ def create_demo(
         display_name=DEMO_EXPERIMENT_DISPLAY_NAME,
     )
 
-    counts = generate_demo_images(source_dir, images_per_class=images_per_class)
+    photos = find_demo_photos(demo_photos_dir()) if images_per_class is None else []
+    if photos:
+        kind = "photos"
+        classes = DEMO_PHOTO_CLASSES
+        images = copy_demo_photos(photos, source_dir)
+        schema = build_photo_label_schema()
+    else:
+        kind = "shapes"
+        classes = DEMO_CLASSES
+        images_per_class = images_per_class or DEFAULT_IMAGES_PER_CLASS
+        images = sum(
+            generate_demo_images(source_dir, images_per_class=images_per_class).values()
+        )
+        schema = build_demo_label_schema()
 
-    # 生成した 3 クラスをそのまま選べる schema を置き、追加設定なしで学習まで通す。
+    # 題材のクラスをそのまま選べる schema を置き、追加設定なしで学習まで通す。
     (label_input_dir / "label_schema.json").write_text(
-        json.dumps(build_demo_label_schema(), ensure_ascii=False, indent=2),
+        json.dumps(schema, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 
     return {
         "workspace": ws_id,
         "experiment": exp_id,
-        "classes": list(DEMO_CLASSES),
-        "images": sum(counts.values()),
+        "kind": kind,
+        "classes": list(classes),
+        "images": images,
         "images_per_class": images_per_class,
         "source_dir": str(source_dir),
     }
@@ -137,9 +161,9 @@ def create_demo_router(config_manager: ConfigManager, jobs_manager: Any) -> APIR
     router = APIRouter()
 
     @router.post("/demo")
-    def create_demo_scoped(images_per_class: int = DEFAULT_IMAGES_PER_CLASS) -> dict:
+    def create_demo_scoped(images_per_class: int | None = None) -> dict:
         # 極端な枚数指定でディスクを埋めないよう上限を設ける。
-        if images_per_class < 1 or images_per_class > 200:
+        if images_per_class is not None and not 1 <= images_per_class <= 200:
             raise HTTPException(
                 status_code=400, detail="images_per_class must be between 1 and 200"
             )

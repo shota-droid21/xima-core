@@ -19,6 +19,10 @@ api/state-saas-test-*/
 # Apache-2.0 の公開 core に proprietary バイナリを混在させない。
 app-dist/
 
+# デモ用の写真: fetch-demo-photos.sh が Releases から配置する。写真は Apache-2.0 の
+# 対象ではないため、公開 core にコミットしない。
+demo-photos/
+
 # workspace data
 # workspaces はユーザ資産（画像 / labels.json / 学習成果物）であり、絶対にコミットしない。
 # 新しい workspaces ディレクトリを切っても取りこぼさないよう、接頭辞で一括除外する。
