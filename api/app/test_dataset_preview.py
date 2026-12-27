@@ -215,6 +215,18 @@ def test_endpoint_returns_the_counts(tmp_path: Path) -> None:
     assert body["newly_entering"] == 1
 
 
+def test_endpoint_tells_whether_the_dataset_was_built(tmp_path: Path) -> None:
+    client = _client(tmp_path, [item("a", {"shape": "circle"})])
+    url = f"/workspaces/{WS}/experiments/{EXP}/dataset-preview"
+    assert client.get(url).json()["dataset_exists"] is False
+
+    index = ConfigManager(tmp_path).get_config().experiments_path_for(WS)
+    index = index / EXP / "dataset" / "index.json"
+    index.parent.mkdir(parents=True, exist_ok=True)
+    index.write_text("{}", encoding="utf-8")
+    assert client.get(url).json()["dataset_exists"] is True
+
+
 def test_endpoint_accepts_val_ratio(tmp_path: Path) -> None:
     client = _client(tmp_path, [item(f"f{i}", {"shape": "circle"}) for i in range(20)])
     res = client.get(

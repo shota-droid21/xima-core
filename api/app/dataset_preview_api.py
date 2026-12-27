@@ -44,10 +44,16 @@ def create_dataset_preview_router(config_manager: ConfigManager) -> APIRouter:
 
         items = [it for it in (data.get("items") or []) if isinstance(it, dict)]
         schema = load_schema(cfg, workspace, experiment)
+        dataset_index = (
+            cfg.experiments_path_for(workspace) / experiment / "dataset" / "index.json"
+        )
         return {
             "workspace": workspace,
             "experiment": experiment,
             **preview(items, head_ids=head_ids_of(schema), val_ratio=val_ratio),
+            # 学習の入力がもうあるか。無いまま学習を投げると落ちるので、画面が
+            # 先に作るかどうかをこれで決める。
+            "dataset_exists": dataset_index.is_file(),
         }
 
     return router
