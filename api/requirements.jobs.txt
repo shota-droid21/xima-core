@@ -1,7 +1,10 @@
 tqdm
 requests
 numpy
-torch
+# 2.16 は torch.jit.load を削除した。CLIP の重みはその形式で配られており、
+# clip.load() が必ず落ちる（まとまりの作成・学習・候補の作成が動かない）。
+# 上限を外す条件: 重みを torch.jit に依存せず読めるようにすること
+torch<2.16
 torchaudio
 torchvision
 ftfy
