@@ -16,6 +16,7 @@ import json
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.testclient import TestClient
 
 from .compression import (
@@ -115,6 +116,26 @@ def test_unknown_binary_is_not_compressed():
     """`application/octet-stream` は利用者の実ファイル。**中身が分からないなら触らない。**"""
     res = _app().get("/native-file", headers=GZIP)
     assert res.headers.get("content-encoding") is None
+    assert len(res.content) == 200_000
+
+
+def test_revisiting_a_static_file_gets_304(tmp_path):
+    """画面を開き直すとブラウザは ETag を送る。**304 は `content-type` を持たない。**
+
+    Starlette 1.x で、この応答が 500 になっていた。
+    """
+    (tmp_path / "a.css").write_text("a" * 5000, encoding="utf-8")
+    app = FastAPI()
+    app.add_middleware(TypeAwareGZipMiddleware)
+    app.mount("/assets", StaticFiles(directory=tmp_path))
+    client = TestClient(app)
+
+    first = client.get("/assets/a.css", headers=GZIP)
+    assert first.status_code == 200
+    again = client.get(
+        "/assets/a.css", headers={**GZIP, "If-None-Match": first.headers["etag"]}
+    )
+    assert again.status_code == 304
 
 
 # --- 3 / 4. 圧縮しない場面 ------------------------------------------------------

@@ -87,23 +87,26 @@ def is_compressible(content_type: str) -> bool:
 
 
 class _TypeAwareGZipResponder(GZipResponder):
-    """`content-type` を見て、圧縮しないものに印を付ける。
+    """`content-type` を見て、圧縮しない応答は**親へ渡さずそのまま送る**。
 
-    親は `http.response.start` を**記録するだけで送らない**ので、記録させたあとに
-    印を上書きできる。圧縮そのものは親の実装をそのまま使う —— streaming の扱いを
-    書き直す理由が無い。
+    以前は親にヘッダを記録させたあとで「圧縮しない」印を上書きしていた。Starlette
+    1.x の親は、印を付ける時点でヘッダを送る。後から印を付けるとヘッダが一度も
+    送られず、**圧縮しない応答（304 や利用者の実ファイル）が 500 になった**。
 
-    **親の内部名に触っている。** Starlette を上げたときに黙って壊れないよう、
-    `test_compression.py` が「画像が圧縮されないこと」を検査している。
+    親が印をいつ見るかに依存しないよう、判定を先に済ませる。圧縮する応答だけを
+    親に任せるのは、streaming の扱いを書き直す理由が無いため。
     """
 
+    _passthrough = False
+
     async def send_with_compression(self, message: Message) -> None:
-        await super().send_with_compression(message)
-        if message["type"] != "http.response.start":
+        if message["type"] == "http.response.start":
+            headers = Headers(raw=message.get("headers", []))
+            self._passthrough = not is_compressible(headers.get("content-type", ""))
+        if self._passthrough:
+            await self.send(message)
             return
-        content_type = Headers(raw=message["headers"]).get("content-type", "")
-        if not is_compressible(content_type):
-            self.content_type_is_excluded = True
+        await super().send_with_compression(message)
 
 
 class TypeAwareGZipMiddleware(GZipMiddleware):
